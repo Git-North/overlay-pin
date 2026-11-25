@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the overlay-pin CLI (macOS, Linux). Symlink this into your PATH if you like.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in /*) self=$target ;; *) self=$(dirname "$self")/$target ;; esac
+done
+exec java -jar "$(dirname "$self")/dist/overlay-pin.jar" "$@"
