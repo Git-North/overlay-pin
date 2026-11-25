@@ -68,13 +68,10 @@ public final class OverlayPin {
                     case "--json" -> json = true;
                     case "--no-refresh" -> refresh = false;
                     case "--socket" -> socket = need(args, ++i, a);
-                    case "--timeout" -> {
-                        timeout = Double.parseDouble(need(args, ++i, a));
-                        if (!(timeout > 0)) throw new Usage("--timeout must be more than 0");
-                    }
+                    case "--timeout" -> timeout = parseTimeout(need(args, ++i, a));
                     default -> {
                         if (a.startsWith("--socket=")) socket = a.substring(9);
-                        else if (a.startsWith("--timeout=")) timeout = Double.parseDouble(a.substring(10));
+                        else if (a.startsWith("--timeout=")) timeout = parseTimeout(a.substring(10));
                         else if (a.startsWith("-") && a.length() > 1) throw new Usage("unknown option " + a);
                         else positional.add(a);
                     }
@@ -96,8 +93,8 @@ public final class OverlayPin {
                 }
                 default -> throw new Usage("unknown command \"" + positional.get(0) + "\"");
             }
-        } catch (Usage | NumberFormatException e) {
-            System.err.println("overlay-pin: " + (e instanceof NumberFormatException ? "bad number: " + e.getMessage() : e.getMessage()));
+        } catch (Usage e) {
+            System.err.println("overlay-pin: " + e.getMessage());
             System.err.println("run overlay-pin --help for usage");
             return EXIT_USAGE;
         }
@@ -290,6 +287,18 @@ public final class OverlayPin {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** Seconds for --timeout, in either form (--timeout 5 or --timeout=5): a finite number above 0. */
+    static double parseTimeout(String s) throws Usage {
+        double t;
+        try {
+            t = Double.parseDouble(s.strip());
+        } catch (NumberFormatException e) {
+            throw new Usage("--timeout needs a number of seconds, not \"" + s + "\"");
+        }
+        if (!(t > 0) || Double.isInfinite(t)) throw new Usage("--timeout must be a number of seconds more than 0");
+        return t;
     }
 
     static String need(String[] args, int i, String opt) throws Usage {

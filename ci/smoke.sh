@@ -50,6 +50,11 @@ expect_exit 2 pin friends
 expect_out 'unknown window "friends"'
 expect_exit 2 toggle all
 expect_exit 2 --timeout 0 list
+# both spellings of --timeout are checked the same way
+for t in 0 -5 NaN Infinity abc ""; do
+  expect_exit 2 "--timeout=$t" list
+  expect_out "--timeout"
+done
 
 echo "== plugin not running"
 expect_exit 3 --socket "$tmp/none.sock" list
