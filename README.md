@@ -61,6 +61,17 @@ Each connection carries one JSON request line, for example `{"cmd":"pin","window
 answer line. The backend passes it to the plugin frontend's `remoteCommand`, which runs in Steam's
 SharedJSContext. In Steam's devtools console, `__overlayAutoPin.command('{"cmd":"list"}')` does the same.
 
+## CI
+
+`.github/workflows/build.yml` builds the jar with Java 17 and runs `ci/smoke.sh`: argument handling, exit codes,
+and a real request/answer over a Unix-domain socket against `ci/fake_plugin.py`. Run it locally with
+`./build.sh && ci/smoke.sh`.
+
+It runs on a **self-hosted** macOS runner, because the repo is private (no Actions minutes used). Register one
+under Settings → Actions → Runners first, or the job waits in the queue. An aarch64 Linux job is drafted in
+comments in the workflow, for a self-hosted arm64 Linux runner now or `ubuntu-24.04-arm` once the repo is public.
+Before making the repo public, move off the self-hosted runner: fork pull requests could run code on it.
+
 ## Tested
 
 The tests live in the plugin repo, under `autopin/tests/`:

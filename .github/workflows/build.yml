@@ -1,0 +1,89 @@
+# Builds dist/overlay-pin.jar and runs ci/smoke.sh (argument handling, exit codes, and a real request/answer
+# over a Unix-domain socket against ci/fake_plugin.py).
+#
+# Runs on a SELF-HOSTED runner because this repo is private: GitHub-hosted runners on private repos use up the
+# account's free Actions minutes (macOS minutes count 10x), and the arm64 Linux hosted runners are free for public
+# repos only. A self-hosted runner costs nothing.
+#
+# Runner setup (once, on the Mac): repo Settings -> Actions -> Runners -> New self-hosted runner -> macOS/ARM64,
+# then follow the shown commands. It needs python3 on PATH; setup-java brings the JDK.
+#
+# SECURITY: a self-hosted runner runs workflow code on that machine. Before this repo goes public, either move
+# every job to GitHub-hosted runners (see the arm64 job below) or remove the self-hosted runner: on a public repo,
+# a pull request from a fork could otherwise run code on your Mac.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: build + smoke test (self-hosted macOS)
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # 17 is the oldest supported Java: building with it proves `--release 17` and the Unix-domain socket API work
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Smoke test
+        run: ci/smoke.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overlay-pin-jar
+          path: dist/overlay-pin.jar
+          if-no-files-found: error
+          retention-days: 14
+
+  # DRAFT: aarch64 (arm64) Linux. Disabled until there is a runner for it. It runs the same build and smoke test;
+  # on Linux, ci/smoke.sh also checks the default socket path ($XDG_RUNTIME_DIR/overlay-autopin.sock), which
+  # nothing else tests. To enable it, uncomment the job and pick ONE runs-on:
+  #   - while the repo is private: a self-hosted arm64 Linux runner (a Raspberry Pi 4/5, an ARM VM or an
+  #     Asahi Linux machine), registered with the default labels self-hosted, Linux, ARM64. It needs python3,
+  #     and the setup-java step downloads the JDK.
+  #   - once the repo is public: GitHub's hosted arm64 runner, `runs-on: ubuntu-24.04-arm` (free for public repos).
+  #
+  # linux-arm64:
+  #   name: build + smoke test (aarch64 Linux)
+  #   runs-on: [self-hosted, Linux, ARM64]
+  #   # runs-on: ubuntu-24.04-arm   # GitHub-hosted, once the repo is public
+  #   timeout-minutes: 15
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #
+  #     - uses: actions/setup-java@v4
+  #       with:
+  #         distribution: temurin
+  #         java-version: "17"
+  #
+  #     - name: Build
+  #       run: ./build.sh
+  #
+  #     - name: Smoke test
+  #       run: ci/smoke.sh
+  #
+  #     # The jar is the same on every OS, so this only keeps the arm64 build for inspection.
+  #     - uses: actions/upload-artifact@v4
+  #       with:
+  #         name: overlay-pin-jar-linux-arm64
+  #         path: dist/overlay-pin.jar
+  #         if-no-files-found: error
+  #         retention-days: 14
