@@ -158,12 +158,7 @@ public final class OverlayPin {
         if (!Files.exists(path)) {
             throw new Unreachable("no plugin socket at " + path + "\n  Is Steam running with Millennium and the Overlay Auto-Pin plugin enabled?");
         }
-        SocketChannel ch;
-        try {
-            ch = SocketChannel.open(StandardProtocolFamily.UNIX);
-        } catch (UnsupportedOperationException | IOException e) {
-            throw new Unreachable("this Java or OS has no Unix-domain sockets (needs Java 16+, Windows 10 1803+): " + e.getMessage());
-        }
+        SocketChannel ch = connect(path);
         Thread watchdog = new Thread(() -> {
             try {
                 Thread.sleep(timeoutMs);
@@ -175,11 +170,6 @@ public final class OverlayPin {
         watchdog.setDaemon(true);
         watchdog.start();
         try (ch) {
-            try {
-                ch.connect(UnixDomainSocketAddress.of(path));
-            } catch (IOException e) {
-                throw new Unreachable("cannot connect to " + path + " (" + e.getMessage() + ")\n  The socket file is there but nothing answers: Steam may have quit without removing it.");
-            }
             ByteBuffer out = ByteBuffer.wrap((request + "\n").getBytes(StandardCharsets.UTF_8));
             while (out.hasRemaining()) ch.write(out);
             ByteArrayOutputStream got = new ByteArrayOutputStream();
@@ -203,6 +193,45 @@ public final class OverlayPin {
             throw new Unreachable("socket error: " + e.getMessage());
         } finally {
             watchdog.interrupt();
+        }
+    }
+
+    /** Delays between connect attempts when the plugin refuses: about 0.8 s in all. */
+    static final int[] CONNECT_RETRY_MS = {25, 50, 100, 200, 400};
+
+    /**
+     * Connect, retrying a refused connection a few times. The plugin answers one request at a time, and when many
+     * arrive at once (a hotkey pressed quickly, scripts) macOS refuses Unix-socket connections once the listen
+     * backlog is full instead of queueing them. A refusal that lasts past the retries means nothing is listening.
+     */
+    static SocketChannel connect(Path path) throws Unreachable {
+        for (int attempt = 0; ; attempt++) {
+            SocketChannel ch;
+            try {
+                ch = SocketChannel.open(StandardProtocolFamily.UNIX);
+            } catch (UnsupportedOperationException | IOException e) {
+                throw new Unreachable("this Java or OS has no Unix-domain sockets (needs Java 16+, Windows 10 1803+): " + e.getMessage());
+            }
+            try {
+                ch.connect(UnixDomainSocketAddress.of(path));
+                return ch;
+            } catch (IOException e) {
+                try {
+                    ch.close();
+                } catch (IOException ignored) {
+                    // already failed
+                }
+                boolean refused = e instanceof java.net.ConnectException;
+                if (!refused || attempt >= CONNECT_RETRY_MS.length) {
+                    throw new Unreachable("cannot connect to " + path + " (" + e.getMessage() + ")\n  The socket file is there but nothing answers: Steam may have quit without removing it.");
+                }
+                try {
+                    Thread.sleep(CONNECT_RETRY_MS[attempt]);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new Unreachable("interrupted while connecting to " + path);
+                }
+            }
         }
     }
 
