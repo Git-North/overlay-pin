@@ -6,7 +6,7 @@ Guidance for Claude Code (and humans) working in this repository.
 
 `overlay-pin` is a small command-line client that pins and unpins Steam's in-game overlay windows. It does no
 pinning itself: it sends one JSON request over a Unix-domain socket to the **Overlay Auto-Pin** Millennium plugin
-and prints the plugin's JSON answer. The plugin lives in a separate private repo, `Git-North/steam-overlay-pin`
+and prints the plugin's JSON answer. The plugin lives in a separate repo, `Git-North/steam-overlay-pin`
 (folder `autopin/`). Its CLI support is on branch `autopin-cli`, draft PR #1.
 
 ## Layout
@@ -17,7 +17,7 @@ build.sh / build.cmd       javac --release 17 + jar -> dist/overlay-pin.jar (bui
 overlay-pin / .cmd         launchers: java -jar dist/overlay-pin.jar (the shell one resolves symlinks)
 ci/smoke.sh                CLI checks against ci/fake_plugin.py over a real Unix socket
 ci/fake_plugin.py          canned stand-in for the plugin socket (one JSON line in, one out, per connection)
-.github/workflows/build.yml  CI on a self-hosted macOS runner; aarch64 Linux job drafted in comments
+.github/workflows/build.yml  CI on GitHub's macOS and aarch64 Linux runners; comments show the swap to own runners
 ```
 
 ## Commands
@@ -56,9 +56,9 @@ There is no ready LuaJIT on this Mac (the macOS `lupa` wheels leave it out): bui
 
 ## CI and GitHub
 
-- The repo is private. CI runs on a **self-hosted** runner on purpose, so it costs nothing. Don't switch jobs to
-  GitHub-hosted runners while the repo is private, and don't make the repo public while a self-hosted runner is
-  attached (fork PRs could run code on it).
+- The repo is public: CI uses GitHub's own runners (free there). If it becomes private again, swap the `runs-on`
+  lines as the workflow's comments say. Never attach a self-hosted runner while the repo is public (fork PRs could
+  run code on it).
 - The user wants zero cost and wants GitHub-changing commands (repo settings, releases, pushes) shown before they
   run. Commit or push only when asked.
 - Pushes go over SSH. The `gh` token has no `workflow` scope, so HTTPS pushes that touch `.github/workflows/`
